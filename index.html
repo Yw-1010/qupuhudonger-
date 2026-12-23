@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a36">
+<meta name="description" content="弦落 · 宿敌 —— 以《天龙八部之宿敌》原谱为骨、夜色天琴为形的下落式音游。支持键盘 D F J K 与摄像头手势感应。">
+<title>弦落 · 宿敌 — 天琴下落式音游</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1050'/%3E%3Cpath d='M32 7c2 15 6 19 21 21-15 2-19 6-21 21-2-15-6-19-21-21 15-2 19-6 21-21z' fill='%23f4d78a'/%3E%3Ccircle cx='32' cy='28' r='3.2' fill='%230b1050'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- 图标 -->
+<svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="symSound" viewBox="0 0 24 24">
+    <path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/>
+    <path d="M15.1 8.7a4.7 4.7 0 0 1 0 6.6M17.7 6.1a8.3 8.3 0 0 1 0 11.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="symMuted" viewBox="0 0 24 24">
+    <path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/>
+    <path d="M15.8 9.2l5 5.6M20.8 9.2l-5 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="symPause" viewBox="0 0 24 24">
+    <rect x="6.6" y="5.4" width="3.6" height="13.2" rx="1.6" fill="currentColor"/>
+    <rect x="13.8" y="5.4" width="3.6" height="13.2" rx="1.6" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<div id="app" class="mode-landing">
+
+  <!-- ===== 夜色画卷 ===== -->
+  <div id="sceneryMount" aria-hidden="true"></div>
+  <canvas id="atmos" aria-hidden="true"></canvas>
+  <div class="scene-shade" aria-hidden="true"></div>
+
+  <!-- ===== 天琴演奏区 ===== -->
+  <div id="lyre">
+    <div class="lyre-glow" aria-hidden="true"></div>
+    <canvas id="field" width="480" height="900" aria-label="天琴演奏区：四根琴弦，星音下落至琴桥时拨弦"></canvas>
+  </div>
+
+  <!-- ===== 演奏 HUD ===== -->
+  <header id="hud" class="hud" aria-label="演奏信息">
+    <div class="hud-progress" aria-hidden="true">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+        <div class="progress-ticks" id="progressTicks"></div>
+        <i class="progress-head" id="progressHead"></i>
+      </div>
+    </div>
+    <div class="hud-left">
+      <div class="hud-song">
+        <span class="hud-kicker">天龙八部之宿敌</span>
+        <span class="hud-chip" id="hudDiff">流弦</span>
+        <span class="hud-chip ghost" id="hudMode">键盘</span>
+      </div>
+      <div class="hud-score">
+        <span class="hud-label">得分</span>
+        <strong id="score">000000</strong>
+      </div>
+      <div class="hud-sub">
+        <span id="sectionName">星落</span><span class="dot">·</span><span id="timeNow">0:00 / 2:08</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-combo" id="comboBox">
+        <span class="hud-label">连击</span>
+        <strong id="combo">0</strong>
+      </div>
+      <div class="hud-acc">
+        <span class="hud-label">准度</span>
+        <strong id="acc">100.0%</strong>
+      </div>
+      <div class="hud-btns">
+        <button type="button" class="icon-btn" id="btnMute" title="静音 (M)" aria-label="静音" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use id="icoSound" href="#symSound"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnPause" title="暂歇 (Esc)" aria-label="暂歇">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#symPause"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== 倒数 / 连击里程碑 / 轻提示 ===== -->
+  <div id="countin" class="countin" aria-hidden="true"><span id="countinText" class="countin-text"></span></div>
+  <div id="milestone" class="milestone" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ===== 手势预览 ===== -->
+  <aside id="gesturePanel" class="gesture-panel" hidden aria-label="手势预览">
+    <div class="gp-head">
+      <span class="gp-title"><i class="rec-dot"></i><span id="gpTitle">手势感应</span></span>
+      <button type="button" id="gpHide" class="gp-hide" aria-label="收起预览" title="收起 / 展开">—</button>
+    </div>
+    <div class="gp-view"><canvas id="gestureCanvas" width="240" height="180"></canvas></div>
+    <div class="gp-foot" id="gpText">轻捏食指与拇指 · 拨动琴弦</div>
+  </aside>
+
+  <!-- ===== 落地页 ===== -->
+  <main id="landing" class="landing">
+    <div class="landing-inner">
+      <section class="landing-copy">
+        <p class="eyebrow"><span class="eb-star">✦</span> 天龙八部之宿敌 · 许嵩 曲 <span class="eb-star">✦</span></p>
+
+        <div class="title-row">
+          <h1 class="title" aria-label="弦落"><span class="t-ice">弦</span><span class="t-gold">落</span></h1>
+          <span class="seal" aria-hidden="true">宿敌</span>
+        </div>
+        <p class="title-sub">天琴 · 下落式音游</p>
+        <p class="lede">夜色如谱，星落成弦。<br>以四指拨动天琴，接住坠落的每一个音。</p>
+
+        <div class="setup">
+          <div class="setup-row">
+            <span class="setup-label">拨弦方式</span>
+            <div class="seg" id="segMode" role="radiogroup" aria-label="拨弦方式">
+              <button type="button" class="seg-btn active" data-mode="keys" role="radio" aria-checked="true">
+                <span class="keys-mini"><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd></span><span>键盘拨弦</span>
+              </button>
+              <button type="button" class="seg-btn" data-mode="gesture" role="radio" aria-checked="false">
+                <span class="gest-ico" aria-hidden="true">✋</span><span>手势感应</span>
+              </button>
+            </div>
+          </div>
+          <div class="setup-row">
+            <span class="setup-label">谱面难度</span>
+            <div class="seg seg-diff" id="segDiff" role="radiogroup" aria-label="谱面难度">
+              <button type="button" class="diff-btn" data-diff="easy" role="radio" aria-checked="false"><b>清音</b><small>只奏旋律</small></button>
+              <button type="button" class="diff-btn active" data-diff="normal" role="radio" aria-checked="true"><b>流弦</b><small>旋律与琶音</small></button>
+              <button type="button" class="diff-btn" data-diff="hard" role="radio" aria-checked="false"><b>天琴</b><small>双手合奏</small></button>
+            </div>
+          </div>
+          <p class="diff-desc" id="diffDesc">旋律与伴奏交织 · 推荐</p>
+        </div>
+
+        <div class="start-row">
+          <button type="button" class="btn-start" id="btnStart">
+            <span class="btn-start-ico" aria-hidden="true">✦</span>
+            <span class="btn-start-text">拨弦入夜</span>
+            <span class="btn-start-sub" id="startSub">Enter</span>
+          </button>
+          <div class="best" id="bestBox" aria-live="polite">
+            <span class="best-label">最佳</span>
+            <strong id="bestScore">—</strong>
+            <small id="bestMeta">尚未留下弦音</small>
+          </div>
+        </div>
+        <p class="landing-status" id="landingStatus" role="status"></p>
+
+        <ol class="howto">
+          <li><b>观星</b><span>星音沿四根琴弦下落</span></li>
+          <li><b>拨弦</b><span>抵达琴桥时按 <kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd>，或对准琴弦轻捏食指与拇指</span></li>
+          <li><b>合拍</b><span>越贴近琴桥，回声越亮</span></li>
+        </ol>
+      </section>
+      <p class="landing-foot">4/4 · ♩=90 · 原谱十二小节 &amp; 同风格扩展编曲 · Web Audio 实时合成，不含原曲录音</p>
+    </div>
+  </main>
+
+  <!-- ===== 手势唤醒 ===== -->
+  <section id="gestureLoading" class="overlay" hidden>
+    <div class="panel loading-panel" role="dialog" aria-modal="true" aria-labelledby="glTitle">
+      <div class="orbit-loader" aria-hidden="true"><i></i><span>✦</span></div>
+      <p class="panel-kicker">手势感应</p>
+      <h2 class="panel-title" id="glTitle">正在唤醒手势星轨</h2>
+      <p class="loading-text" id="glText">正在打开摄像头…</p>
+      <p class="loading-hint">请在浏览器弹窗中允许使用摄像头。画面只在本机识别，不会上传或保存。</p>
+      <button type="button" class="btn-text" id="btnGestureCancel">取消</button>
+    </div>
+  </section>
+
+  <!-- ===== 暂停 ===== -->
+  <section id="pauseScreen" class="overlay" hidden>
+    <div class="panel pause-panel" role="dialog" aria-modal="true" aria-label="暂歇">
+      <p class="panel-kicker">暂歇</p>
+      <h2 class="panel-title">琴弦未断，星音暂歇。</h2>
+      <p class="res-meta" id="pauseMeta"></p>
+      <div class="panel-actions vertical">
+        <button type="button" class="btn-primary" id="btnResume">继续拨弦 <kbd>Esc</kbd></button>
+        <button type="button" class="btn-ghost" id="btnRestart">从头再奏 <kbd>R</kbd></button>
+        <button type="button" class="btn-ghost" id="btnSwitchKeys" hidden>改用键盘继续</button>
+        <button type="button" class="btn-text" id="btnQuit">回到夜色</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 结算 ===== -->
+  <section id="resultScreen" class="overlay" hidden>
+    <div class="panel result-panel" role="dialog" aria-modal="true" aria-labelledby="resRank">
+      <p class="panel-kicker">一曲终了</p>
+      <div class="res-rank rank-top" id="resRank">天籁</div>
+      <p class="res-sub" id="resSub">弦音通神，星月为君停驻。</p>
+      <p class="res-new" id="resNew" hidden>新纪录</p>
+
+      <div class="res-stats">
+        <div class="res-main"><span>得分</span><strong id="resScore">0</strong></div>
+        <div class="res-main"><span>最大连击</span><strong id="resCombo">0</strong></div>
+        <div class="res-main"><span>准度</span><strong id="resAcc">0.0%</strong></div>
+        <div><span>天籁</span><strong id="resPerfect" class="c-gold">0</strong></div>
+        <div><span>合拍</span><strong id="resGood" class="c-cyan">0</strong></div>
+        <div><span>失弦</span><strong id="resMiss" class="c-violet">0</strong></div>
+      </div>
+      <p class="res-meta" id="resMeta"></p>
+
+      <div class="panel-actions">
+        <button type="button" class="btn-primary" id="btnRetry">再奏一曲 <kbd>Enter</kbd></button>
+        <button type="button" class="btn-ghost" id="btnHome">回到夜色 <kbd>Esc</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 颗粒质感 ===== -->
+  <div class="grain grain-fine" aria-hidden="true"></div>
+  <div class="grain grain-coarse" aria-hidden="true"></div>
+</div>
+
+<script src="js/chart.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gesture.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
